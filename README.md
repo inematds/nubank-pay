@@ -4,6 +4,10 @@ Guia de referência sobre como **receber PIX numa conta Nubank pessoa física** 
 isso a um sistema (liberar acesso, marcar pedido como pago, etc.) — junto com uma
 análise honesta do que existe **oficialmente** vs. o que é **workaround de comunidade**.
 
+## 📖 Guia de uso
+
+Guia completo (landing + passo a passo): **https://inematds.github.io/nubank-pay/guia/**
+
 ## ⚠️ Leia isto antes de tudo: o Nubank NÃO tem API/webhook de pagamento
 
 Pesquisei a documentação e os fóruns oficiais antes de escrever qualquer código. A
