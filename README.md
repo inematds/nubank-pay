@@ -65,6 +65,42 @@ projetos de código aberto como referência, ex.: `XDukeHD/nubank-api-pix`) é:
 Ver `examples/gmail-payment-watcher.ts` (o polling + Gmail API) e
 `examples/parse-payment-email.ts` (extração do valor do corpo do email).
 
+## Fallback: pessoa manda o comprovante (quando o automático falha)
+
+O watcher de email cobre o caso feliz. Mas às vezes a pessoa paga e, por algum
+motivo, o acesso automático não libera (o parser não casou, o valor não bateu por
+causa de arredondamento no app dela, o polling ainda não rodou, etc.). Pra esse
+caso, um canal alternativo funciona bem: **a própria pessoa manda o comprovante**
+(print/PDF do pagamento) e você valida.
+
+O ponto crítico: **o comprovante sozinho não prova nada** — é uma imagem, e imagem
+se edita. Ele só vira prova de verdade quando cruzado com o que **você já recebeu
+de fato** (o mesmo email do Nubank do fluxo principal). Ou seja, este canal não
+substitui o watcher — ele **consulta** o que o watcher já capturou.
+
+Fluxo:
+
+1. Pessoa envia o comprovante (imagem/PDF) — por email, upload, WhatsApp, o que for.
+2. **OCR/visão computacional** extrai do comprovante: valor, data/hora, e o
+   **ID da transação** (`endToEndId`, começa com `E` — todo comprovante PIX tem
+   isso, é o identificador único do Banco Central pra aquela transferência).
+3. Cruza esses dados com os **pagamentos já recebidos por email e ainda em
+   aberto** (o mesmo conjunto que o `gmail-payment-watcher.ts` foi acumulando,
+   mas que por algum motivo não casou com nenhuma cobrança ainda) — por
+   `endToEndId` se o OCR conseguiu ler (match exato, sem ambiguidade nenhuma) ou,
+   na falta dele, por valor+data como no fluxo principal.
+4. Se bater com um pagamento que está **de fato aberto/recebido** (não é só "a
+   pessoa disse que pagou"), libera o acesso. Se não bater com nada recebido de
+   verdade, **não libera** — é o sinal de comprovante forjado, PIX ainda não
+   caído, ou pago pra chave errada.
+
+Ver `examples/comprovante-ocr-validator.ts`.
+
+Por que isso é mais seguro que só "olhar o print e confiar": o cruzamento contra
+o que já está registrado como recebido é o que torna o comprovante enviado pela
+pessoa inútil como forjaria — ele só libera acesso se casar com dinheiro que
+**realmente entrou**, não com o que a imagem alega.
+
 ## Por que isso é frágil — leia antes de usar em qualquer coisa séria
 
 - **Casamento por valor, não por identidade.** Sem txid dinâmico, dois clientes
@@ -100,6 +136,7 @@ examples/
   gmail-payment-watcher.ts     polling na Gmail API filtrando o remetente do Nubank
   parse-payment-email.ts       extração de valor/data do corpo do email (regex)
   match-and-notify.ts          casa o valor extraído com uma cobrança pendente (tolerância) e dispara webhook interno
+  comprovante-ocr-validator.ts fallback: OCR/visão no comprovante enviado pela pessoa + cruzamento contra o que já foi recebido de verdade
 ```
 
 ## Setup (se você decidir seguir mesmo assim)
